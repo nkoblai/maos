@@ -88,13 +88,15 @@ def dfa(signal, order=1, min_scale=4, max_scale=None, num_scales=20, sg_filter=N
 
     trend = np.zeros_like(x)
 
+    y = None
     if sg_filter:
         trend = sg_filter()
         x = x - trend
     else:
         x = x - np.mean(x)
-    # # 1) Центруємо та інтегруємо (профіль)
+
     y = np.cumsum(x)
+    # # 1) Центруємо та інтегруємо (профіль)
 
     # plt.plot(np.arange(len(signal)), signal, label='original')
     # # plt.plot(np.arange(len(trend)), trend, label='trend')
@@ -163,26 +165,100 @@ def dfa(signal, order=1, min_scale=4, max_scale=None, num_scales=20, sg_filter=N
 
 
 res = {}
+# Create a list to store results for each cycle
+results = []
+
 for k in cycles_data.items():
-    if k[0] != 14:
-        continue
+    # if k[0] != 2:
+    #     continue
 
     series = k[1]["sunspot"].values
 
-    t1 = savgol_filter(series, 11, 1)
-    t2 = savgol_filter(series, 11, 2)
-    t3 = savgol_filter(series, 11, 3)
+    # print(series)
+    scales, F, alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11)
+    # print(alpha)
+    # break
 
-    scales, F, or_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11)
+    # t1 = savgol_filter(series, 11, 1)
+    # t2 = savgol_filter(series, 11, 2)
+    # t3 = savgol_filter(series, 11, 3)
+    # t4 = savgol_filter(series, 11, 4)
+    # t5 = savgol_filter(series, 11, 5)
+    # t6 = savgol_filter(series, 11, 6)
 
-    kpss_stat = kpss(series, regression='ct', nlags='auto', store=False)
-    kpss_stat_detrended = kpss(series - t2, regression='c', nlags='auto', store=False)
+    # scales, F, or_alpha = dfa(series - t1, order=1, min_scale=4, max_scale=None, num_scales=11)
 
-    print(f"cycle: {k[0]}, KPSS p-value: {kpss_stat[1]}, critical values: {kpss_stat[3]}")
-    print(f"cycle: {k[0]} detrended, KPSS p-value: {kpss_stat_detrended[1]}, critical values: {kpss_stat_detrended[3]}")
+    # kpss_stat = kpss(series, regression='ct', nlags='auto', store=False)
+    # kpss_stat_detrended = kpss(series - t2, regression='c', nlags='auto', store=False)
+
+    # print(f"cycle: {k[0]}, KPSS p-value: {kpss_stat[1]}, critical values: {kpss_stat[3]}")
+    # print(f"cycle: {k[0]} detrended, KPSS p-value: {kpss_stat_detrended[1]}, critical values: {kpss_stat_detrended[3]}")
 
     scales, F, sg_1_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11, sg_filter = lambda s=series: savgol_filter(s, 11, 1))
     scales, F, sg_2_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11, sg_filter = lambda s=series: savgol_filter(s, 11, 2))
     scales, F, sg_3_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11, sg_filter = lambda s=series: savgol_filter(s, 11, 3))
+    scales, F, sg_4_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11, sg_filter = lambda s=series: savgol_filter(s, 11, 4))
+    scales, F, sg_5_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11, sg_filter = lambda s=series: savgol_filter(s, 11, 5))
+    scales, F, sg_6_alpha = dfa(series, order=1, min_scale=4, max_scale=None, num_scales=11, sg_filter = lambda s=series: savgol_filter(s, 11, 6))
 
-    print(f"cycle: {k[0]}, o: {or_alpha}, sg_1: {sg_1_alpha}, sg_2: {sg_2_alpha}, sg_3: {sg_3_alpha}")
+    # rmse_t0 = np.sqrt(np.mean((series - np.mean(series)) ** 2))
+    # rmse_t1 = np.sqrt(np.mean((series - t1) ** 2))
+    # rmse_t2 = np.sqrt(np.mean((series - t2) ** 2))
+    # rmse_t3 = np.sqrt(np.mean((series - t3) ** 2))
+    # rmse_t4 = np.sqrt(np.mean((series - t4) ** 2))
+    # rmse_t5 = np.sqrt(np.mean((series - t5) ** 2))
+    # rmse_t6 = np.sqrt(np.mean((series - t6) ** 2))
+    
+    # Inside your loop where you currently have the print(...)
+    # (I'm assuming k[0], rmse_t0, ..., rmse_t6 are already computed)
+    results.append({
+        "Цикл": k[0],
+        "Alpha Mean": alpha,
+        "Alpha SG-1": sg_1_alpha,
+        "Alpha SG-2": sg_2_alpha,
+        "Alpha SG-3": sg_3_alpha,
+        "Alpha SG-4": sg_4_alpha,
+        "Alpha SG-5": sg_5_alpha,
+        "Alpha SG-6": sg_6_alpha,
+    })
+
+# After the loop finishes, turn it into a DataFrame
+df = pd.DataFrame(results)
+
+# --- печать как таблицу ---
+columns = [
+    "Цикл",
+    "Alpha Mean",
+    "Alpha SG-1",
+    "Alpha SG-2",
+    "Alpha SG-3",
+    "Alpha SG-4",
+    "Alpha SG-5",
+    "Alpha SG-6",
+]
+
+# считаем ширину колонок
+col_widths = {
+    col: max(len(col), max(len(str(row[col])) for row in results))
+    for col in columns
+}
+
+def format_row(row_dict_or_header):
+    return " | ".join(
+        f"{str(row_dict_or_header[col]):{col_widths[col]}}"
+        for col in columns
+    )
+
+# заголовок
+print(format_row({c: c for c in columns}))
+
+# разделитель
+print("-+-".join("-" * col_widths[c] for c in columns))
+
+# строки данных
+for row in results:
+    print(format_row(row))
+
+# Save to Excel with appropriate headers
+# df.to_excel("alpha_results.xlsx", index=False)
+
